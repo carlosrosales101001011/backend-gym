@@ -79,7 +79,7 @@ export class RecetasService {
       where: { flag: true },
       order: { id: 'DESC' }
     });
-    return { lista: await this.conNutricion(lista), total };
+    return { lista: await this.conIngredientes(await this.conNutricion(lista)), total };
   }
 
   async findSearch(q: string, paginationDto: PaginationDto) {
@@ -94,7 +94,7 @@ export class RecetasService {
       q,
       { take: show, skip: offset, where: { flag: true } }
     );
-    return { items: await this.conNutricion(items), total };
+    return { items: await this.conIngredientes(await this.conNutricion(items)), total };
   }
 
   async findOne(id: number) {
@@ -243,6 +243,15 @@ export class RecetasService {
       const total = totales.get(receta.id!) ?? NUTRICION_VACIA;
       return { ...receta, nutricion: { total, por_porcion: this.porPorcion(total, receta.porciones!) } };
     });
+  }
+
+  /** Agrega a cada receta sus ingredientes. Una sola consulta para todas las recetas pedidas. */
+  private async conIngredientes<T extends Receta>(recetas: T[]) {
+    const ingredientes = recetas.length === 0 ? [] : await this.recetaIngredienteRepository.find({
+      where: { id_receta: In(recetas.map((r) => r.id)) },
+      order: { id: 'ASC' },
+    });
+    return recetas.map((receta) => ({ ...receta, ingredientes: ingredientes.filter((i) => i.id_receta === receta.id) }));
   }
 
   /** Receta completa: datos, ingredientes, nutrición y alérgenos (los de todos sus ingredientes) */

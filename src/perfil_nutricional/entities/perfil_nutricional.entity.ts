@@ -106,6 +106,14 @@ export class PerfilNutricional {
     @Column(TEXTO)
     observacion_corporal?: string | null;
 
+    // Ubicación de los archivos de la evaluación corporal en blob_storage (uid_location); se crea con la fecha
+    @Column({ type: 'varchar', length: 130, nullable: true })
+    uid_evaluacioncorporal?: string | null;
+
+    // Ubicación del archivo del plan nutricional (alimentación) en blob_storage (uid_location); se crea con la fecha
+    @Column({ type: 'varchar', length: 130, nullable: true })
+    uidfile_alimentacion?: string | null;
+
     // ---- Antecedentes (TERMINOLOGIA.ENTITY=>[id], perfil-paciente / tipos-antecedentes) ----
     @Column(IDS)
     antecedentes_personales?: string | null;

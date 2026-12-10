@@ -8,8 +8,8 @@ type TernaTerminologia = { entidad: string, grupo: string, subgrupo: string };
 /** Unidades de medida de los ingredientes (g, taza, cucharada...) */
 export const TERMINOLOGIA_UNIDAD: TernaTerminologia = { entidad: 'nutricion', grupo: 'ingrediente', subgrupo: 'unidad' };
 
-/** Alérgenos de los ingredientes (gluten, lácteos, maní...) */
-export const TERMINOLOGIA_ALERGENO: TernaTerminologia = { entidad: 'nutricion', grupo: 'ingrediente', subgrupo: 'alergeno' };
+/** Alérgenos de los ingredientes (gluten, lácteos, maní...): los mismos de Gestión de alérgenos */
+export const TERMINOLOGIA_ALERGENO: TernaTerminologia = { entidad: 'nutricion', grupo: 'alergenos', subgrupo: 'alimentos' };
 
 /**
  * Valida que todos los ids sean terminologías activas de ESA terna (así no se cuela, por ejemplo,

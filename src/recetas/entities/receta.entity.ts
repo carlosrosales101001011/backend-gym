@@ -25,6 +25,15 @@ export class Receta {
     @Column({ type: 'varchar', length: 20 })
     dificultad?: DificultadReceta; // DIFICULTADES_RECETA
 
+    @Column({ type: 'int', nullable: true })
+    minutos_preparacion?: number | null; // tiempo de preparación en minutos
+
+    @Column({ type: 'varchar', length: 'MAX', nullable: true })
+    preparacion?: string | null; // pasos, uno por línea
+
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    uid_image?: string | null; // BLOB_STORAGE.ENTITY=>[uid_location] (contenedor recetas)
+
     @Column('bit', {
         default: true,
         select: false

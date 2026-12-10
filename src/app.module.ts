@@ -62,6 +62,7 @@ import { NotificationPermisosModule } from './notification-permisos/notification
 import { RecetasModule } from './recetas/recetas.module';
 import { IngredientesModule } from './ingredientes/ingredientes.module';
 import { PerfilNutricionalModule } from './perfil_nutricional/perfil_nutricional.module';
+import { PacienteAlimentacionModule } from './paciente_alimentacion/paciente_alimentacion.module';
 @Module({
   providers: [TasksService],
   imports: [
@@ -144,6 +145,7 @@ import { PerfilNutricionalModule } from './perfil_nutricional/perfil_nutricional
     RecetasModule,
     IngredientesModule,
     PerfilNutricionalModule,
+    PacienteAlimentacionModule,
   ],
 })
 export class AppModule {}

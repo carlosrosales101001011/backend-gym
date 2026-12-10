@@ -1,5 +1,5 @@
 import { Transform, Type } from "class-transformer";
-import { ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsNotEmpty, IsNumber, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { DIFICULTADES_RECETA, type DificultadReceta } from "../entities/receta.entity";
 
 /** Quita espacios al inicio y al final de un texto */
@@ -36,6 +36,26 @@ export class CreateRecetaDto {
 
     @IsIn(DIFICULTADES_RECETA, { message: `La dificultad debe ser: ${DIFICULTADES_RECETA.join(', ')}` })
     dificultad!: DificultadReceta;
+
+    /** Tiempo de preparación en minutos (opcional). null lo quita */
+    @IsOptional()
+    @IsInt()
+    @Min(1)
+    @Max(1440)
+    minutos_preparacion?: number | null;
+
+    /** Pasos de la preparación, uno por línea (opcional). null la quita */
+    @Transform(recortar)
+    @IsOptional()
+    @IsString()
+    @MaxLength(5000)
+    preparacion?: string | null;
+
+    /** Foto: uid_location de blob_storage (contenedor recetas). null la quita */
+    @IsOptional()
+    @IsString()
+    @MaxLength(100)
+    uid_image?: string | null;
 
     /** Reemplaza TODOS los ingredientes de la receta. Un ingrediente no se repite. */
     @IsArray()
