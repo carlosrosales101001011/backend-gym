@@ -4,7 +4,11 @@ import { Namespace } from 'socket.io';
 import { JwtStrategy } from 'src/user/strategies/jwt.strategy';
 import { ORIGENES_PERMITIDOS } from 'src/common/origenes-permitidos';
 
-export type CambioAgenda = { accion: 'crear' | 'editar' | 'eliminar', id: number };
+/**
+ * Cita que cambió: id_estado y fecha son los que quedó teniendo (al eliminar, los que tenía), para que el front sepa
+ * qué día y qué estado tocó el cambio (ej. el conteo de confirmadas del minicalendario)
+ */
+export type CambioAgenda = { accion: 'crear' | 'editar' | 'eliminar', id: number, id_estado?: number, fecha?: string };
 
 /** Avisa en vivo a todos los que tienen la agenda abierta que una cita cambió (el front vuelve a pedir la agenda) */
 @WebSocketGateway({ namespace: '/agenda-nutricionista', cors: { origin: ORIGENES_PERMITIDOS, credentials: true } })

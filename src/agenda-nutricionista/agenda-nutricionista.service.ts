@@ -30,6 +30,10 @@ const SIN_PERSONAS: Partial<AgendaNutricionista> = {
 const nombreCompleto = (persona: Persona) =>
   `${persona.nombres ?? ''} ${persona.apellido_paterno ?? ''} ${persona.apellido_materno ?? ''}`.replace(/\s+/g, ' ').trim();
 
+
+/** yyyy-MM-dd de la fecha de una cita (puede llegar como texto o como Date) */
+const fechaTexto = (fecha: unknown) => (fecha instanceof Date ? fecha.toISOString() : String(fecha)).slice(0, 10);
+
 @Injectable()
 export class AgendaNutricionistaService {
   private readonly logger = new Logger('AgendaNutricionistaService')
@@ -119,7 +123,7 @@ export class AgendaNutricionistaService {
       const { id } = creada;
       await this.auditoriaService.registrarCreate({ ...auditor, tabla: 'agenda_nutricionista', id_registro: id }, creada);
       // Tras el save el id siempre viene (en la entidad es opcional solo para el create)
-      this.agendaGateway.notificarCambio({ accion: 'crear', id: id! });
+      this.agendaGateway.notificarCambio({ accion: 'crear', id: id!, id_estado: creada.id_estado, fecha: fechaTexto(fecha) });
       return { ok: true, msg: 'creado con exito', id };
     } catch (error) {
       this.handleDBExceptions(error);
@@ -204,7 +208,12 @@ export class AgendaNutricionistaService {
       const cambios = { ...updateAgendaNutricionistaDto, ...labels };
       await this.agendaRepository.update(id, cambios);
       await this.auditoriaService.registrarUpdate({ ...auditor, tabla: 'agenda_nutricionista', id_registro: id }, actual, cambios);
-      this.agendaGateway.notificarCambio({ accion: 'editar', id });
+      this.agendaGateway.notificarCambio({
+        accion: 'editar',
+        id,
+        id_estado: updateAgendaNutricionistaDto.id_estado ?? actual.id_estado,
+        fecha: fechaTexto(updateAgendaNutricionistaDto.fecha ?? actual.fecha),
+      });
       return { ok: true, msg: 'actualizado con exito' };
     } catch (error) {
       this.handleDBExceptions(error);
@@ -217,7 +226,7 @@ export class AgendaNutricionistaService {
     if (esImportante(cita.label_estado) && !(await this.esSuperUsuario(auditor.id_user))) throw new ForbiddenException('Solo un super usuario puede eliminar una cita importante');
     await this.agendaRepository.update(id, { flag: false });
     await this.auditoriaService.registrarDelete({ ...auditor, tabla: 'agenda_nutricionista', id_registro: id }, cita);
-    this.agendaGateway.notificarCambio({ accion: 'eliminar', id });
+    this.agendaGateway.notificarCambio({ accion: 'eliminar', id, id_estado: cita.id_estado, fecha: fechaTexto(cita.fecha) });
     return { ok: true, msg: 'eliminado con exito' };
   }
 
