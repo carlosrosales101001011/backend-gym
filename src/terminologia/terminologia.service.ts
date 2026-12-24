@@ -96,7 +96,8 @@ export class TerminologiaService {
         return {
           value: m.id,
           label: m.valor,
-          codigo: m.codigo
+          codigo: m.codigo,
+          icono: m.icono
         }
       });
   }

@@ -48,5 +48,9 @@ export class CreateEmpresaSucursalDto {
 
     @IsBoolean()
     @IsOptional()
+    is_principal?: boolean;
+
+    @IsBoolean()
+    @IsOptional()
     flag?: boolean;
 }

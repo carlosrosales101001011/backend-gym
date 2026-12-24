@@ -19,6 +19,11 @@ export class ActualizarSistemaDto {
     @Min(0)
     id_empl?: number;
 
+    /** Sucursal del usuario (EMPRESA_SUCURSAL.ENTITY=>[id]); null = quitarle la sucursal */
+    @IsOptional()
+    @IsInt()
+    id_sucursal?: number | null;
+
     /** Para iniciar sesión: mismas reglas que al registrar; no puede repetirse */
     @IsOptional()
     @IsString()

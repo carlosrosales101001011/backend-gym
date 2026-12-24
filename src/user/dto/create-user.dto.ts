@@ -63,4 +63,9 @@ export class CreateUserDto {
     @IsOptional()
     is_super_user!: boolean;
 
+    /** Sucursal del usuario (EMPRESA_SUCURSAL.ENTITY=>[id]); null o sin enviar = sin sucursal */
+    @IsInt()
+    @IsOptional()
+    id_sucursal?: number | null;
+
 }

@@ -92,7 +92,7 @@ export class ComentarioService {
           ? {
               uid: persona.uid,
               id_tipo: persona.id_tipo,
-              nombre: `${persona.nombres ?? ''} ${persona.apellido_paterno ?? ''} ${persona.apellido_materno ?? ''}`.replace(/s+/g, ' ').trim(),
+              nombre: `${persona.nombres ?? ''} ${persona.apellido_paterno ?? ''} ${persona.apellido_materno ?? ''}`.replace(/\s+/g, ' ').trim(),
             }
           : null,
       }

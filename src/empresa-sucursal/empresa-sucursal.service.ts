@@ -2,7 +2,7 @@ import { UserAuditoriaService } from 'src/user-auditoria/user-auditoria.service'
 import { ContextoAuditoria } from 'src/user-auditoria/dto/create-user-auditoria.dto';
 import { BadRequestException, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { CreateEmpresaSucursalDto } from './dto/create-empresa-sucursal.dto';
 import { UpdateEmpresaSucursalDto } from './dto/update-empresa-sucursal.dto';
 import { EmpresaSucursal } from './entities/empresa-sucursal.entity';
@@ -82,6 +82,7 @@ export class EmpresaSucursalService {
         ...labels
       })
       await this.empresaSucursalRepository.save(empresaSucursal)
+      if (empresaSucursal.is_principal) await this.quitarPrincipalAOtras(empresaSucursal.id!)
       await this.auditoriaService.registrarCreate({ ...auditor, tabla: 'empresa_sucursal', id_registro: empresaSucursal.id }, empresaSucursal)
       return {
         ok: true,
@@ -126,6 +127,7 @@ export class EmpresaSucursalService {
     if (!actual || !empresaSucursal) throw new BadRequestException(`EmpresaSucursal with id ${id} not found`);
     try {
       await this.empresaSucursalRepository.save(empresaSucursal);
+      if (updateEmpresaSucursalDto.is_principal) await this.quitarPrincipalAOtras(id);
       await this.auditoriaService.registrarUpdate({ ...auditor, tabla: 'empresa_sucursal', id_registro: id }, actual, cambios);
       if (empresaSucursal.nombre) {
         await this.empresaAlmacenRepository.update(
@@ -148,6 +150,11 @@ export class EmpresaSucursalService {
     } catch (error) {
       this.handleDBExceptions(error);
     }
+  }
+
+  /** Solo una sucursal es principal: desmarca a todas menos a la indicada */
+  private async quitarPrincipalAOtras(id: number) {
+    await this.empresaSucursalRepository.update({ id: Not(id), is_principal: true }, { is_principal: false });
   }
 
   async remove(id: number, auditor: ContextoAuditoria) {

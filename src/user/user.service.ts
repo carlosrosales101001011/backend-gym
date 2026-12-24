@@ -254,7 +254,7 @@ export class UserService {
   async findMe(id: number) {
     const user = await this.userRepository.findOne({
       where: { id },
-      select: { id: true, nombres: true, apellidos: true, usuario: true, label_rol: true, is_super_user: true, id_empl: true },
+      select: { id: true, uuid: true, nombres: true, apellidos: true, usuario: true, label_rol: true, is_super_user: true, id_empl: true, id_empresa: true, id_sucursal: true },
     });
     if (!user) throw new NotFoundException('Usuario no encontrado');
     // Foto del usuario: la de su colaborador (users.id_empl → persona)

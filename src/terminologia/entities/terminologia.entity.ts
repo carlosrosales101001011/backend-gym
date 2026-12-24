@@ -48,6 +48,13 @@ export class Terminologia {
     })
     codigo?: string;
 
+    /** Nombre del ícono del valor (ej. tipos de notificación); la mayoría no lo usa */
+    @Column('varchar', {
+        length: 100,
+        nullable: true,
+    })
+    icono?: string;
+
     @Column('int', {
         default: 0,
     })

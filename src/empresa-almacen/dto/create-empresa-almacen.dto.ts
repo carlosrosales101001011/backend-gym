@@ -31,5 +31,9 @@ export class CreateEmpresaAlmacenDto {
 
     @IsBoolean()
     @IsOptional()
+    is_principal?: boolean;
+
+    @IsBoolean()
+    @IsOptional()
     flag?: boolean;
 }

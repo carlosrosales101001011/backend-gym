@@ -59,10 +59,17 @@ import { PersonaEventosAsistenciaModule } from './persona_eventos_asistencia/per
 import { AgendaNutricionistaModule } from './agenda-nutricionista/agenda-nutricionista.module';
 import { CompromisosPagoClienteModule } from './compromisos-pago-cliente/compromisos-pago-cliente.module';
 import { NotificationPermisosModule } from './notification-permisos/notification-permisos.module';
+import { NotificationModule } from './notification/notification.module';
 import { RecetasModule } from './recetas/recetas.module';
 import { IngredientesModule } from './ingredientes/ingredientes.module';
 import { PerfilNutricionalModule } from './perfil_nutricional/perfil_nutricional.module';
 import { PacienteAlimentacionModule } from './paciente_alimentacion/paciente_alimentacion.module';
+import { CatalogoEntidadesModule } from './catalogo_entidades/catalogo_entidades.module';
+import { SeccionXModuloModule } from './seccion-x-modulo/seccion-x-modulo.module';
+import { RecordatorioModule } from './recordatorio/recordatorio.module';
+import { RecordatorioDestinatarioModule } from './recordatorio_destinatario/recordatorio_destinatario.module';
+import { RecordatorioProgramacionModule } from './recordatorio_programacion/recordatorio_programacion.module';
+import { RecordatorioHistorialModule } from './recordatorio_historial/recordatorio_historial.module';
 @Module({
   providers: [TasksService],
   imports: [
@@ -142,10 +149,17 @@ import { PacienteAlimentacionModule } from './paciente_alimentacion/paciente_ali
     AgendaNutricionistaModule,
     CompromisosPagoClienteModule,
     NotificationPermisosModule,
+    NotificationModule,
     RecetasModule,
     IngredientesModule,
     PerfilNutricionalModule,
     PacienteAlimentacionModule,
+    CatalogoEntidadesModule,
+    SeccionXModuloModule,
+    RecordatorioModule,
+    RecordatorioDestinatarioModule,
+    RecordatorioProgramacionModule,
+    RecordatorioHistorialModule,
   ],
 })
 export class AppModule {}

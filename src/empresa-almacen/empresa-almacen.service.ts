@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { CreateEmpresaAlmacenDto } from './dto/create-empresa-almacen.dto';
 import { UpdateEmpresaAlmacenDto } from './dto/update-empresa-almacen.dto';
 import { EmpresaAlmacen } from './entities/empresa-almacen.entity';
@@ -60,6 +60,7 @@ export class EmpresaAlmacenService {
         ...labels
       })
       await this.empresaAlmacenRepository.save(empresaAlmacen)
+      if (empresaAlmacen.is_principal) await this.quitarPrincipalAOtros(empresaAlmacen.id!)
       return {
         ok: true,
         msg: 'creado con exito'
@@ -102,6 +103,7 @@ export class EmpresaAlmacenService {
     if (!empresaAlmacen) throw new BadRequestException(`EmpresaAlmacen with id ${id} not found`);
     try {
       await this.empresaAlmacenRepository.save(empresaAlmacen);
+      if (updateEmpresaAlmacenDto.is_principal) await this.quitarPrincipalAOtros(id);
       if (empresaAlmacen.nombre) {
         await this.productoMovimientoRepository.update(
           { id_almacen_origen: id },
@@ -119,6 +121,11 @@ export class EmpresaAlmacenService {
     } catch (error) {
       this.handleDBExceptions(error);
     }
+  }
+
+  /** Solo un almacén es principal: desmarca a todos menos al indicado */
+  private async quitarPrincipalAOtros(id: number) {
+    await this.empresaAlmacenRepository.update({ id: Not(id), is_principal: true }, { is_principal: false });
   }
 
   remove(id: number) {

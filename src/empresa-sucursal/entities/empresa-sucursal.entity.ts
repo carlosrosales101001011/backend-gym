@@ -47,6 +47,10 @@ export class EmpresaSucursal {
     @Column({ type: 'varchar', length: 80, nullable: true })
     label_estado?: string;
 
+    /** El almacén/sucursal principal: solo uno lo es (al marcar uno, los demás se desmarcan) */
+    @Column('bit', { default: false })
+    is_principal?: boolean;
+
     @Column('bit', {
         default: true,
         select: false

@@ -105,6 +105,10 @@ export class User {
         default: 0
     })
     id_empresa!:number;
+
+    // Sucursal del usuario (EMPRESA_SUCURSAL.ENTITY=>[id]); null si no tiene
+    @Column('int', { nullable: true })
+    id_sucursal?:number | null;
     
     @OneToMany(() => Comentario, comentario => comentario.usuario)
     comentarios?: Comentario[];

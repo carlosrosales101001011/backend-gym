@@ -19,6 +19,11 @@ export class CreateTerminologiaDto {
     @IsOptional()
     codigo?: string;
 
+    @IsString()
+    @MaxLength(100)
+    @IsOptional()
+    icono?: string;
+
     @IsNumber()
     @IsOptional()
     orden!: number;
