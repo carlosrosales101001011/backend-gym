@@ -1,5 +1,6 @@
 import { IsString, IsInt, IsDate, IsBoolean, IsOptional } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { aFechaLocal } from 'src/common/helpers/fecha-local';
 
 export class CreatePersonaDto {
 
@@ -29,7 +30,8 @@ export class CreatePersonaDto {
         @IsString()
         numero_documento?:string;
 
-        @Type(() => Date)
+        // "yyyy-MM-dd" a la medianoche local: con @Type(() => Date) se guardaba un día antes (ver aFechaLocal)
+        @Transform(aFechaLocal)
         @IsDate()
         fecha_nacimiento?:Date;
 

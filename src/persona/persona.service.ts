@@ -142,8 +142,9 @@ export class PersonaService {
     return labels;
   }
 
-  async create(id_tipo: number, createPersonaDto: CreatePersonaDto) {
+  async create(id_tipo: number, createPersonaDto: CreatePersonaDto, id_user: number) {
     try {
+      const { id_empresa, id_sucursal } = await this.empresaSucursalDelUsuario(id_user)
       const uid_contactoemergencia = uidv4()
       const uid_comentario = uidv4()
       const uid = uidv4()
@@ -153,6 +154,8 @@ export class PersonaService {
         ...createPersonaDto,
         ...labels,
         ...ubigeoLabels,
+        id_empresa,
+        id_sucursal,
         id_tipo: id_tipo,
         uid: uid.toLocaleUpperCase(),
         uid_comentario: uid_comentario.toLocaleUpperCase(),
@@ -170,6 +173,7 @@ export class PersonaService {
         uid_archivos: persona.uid_archivos,
       };
     } catch (error) {
+      if (error instanceof HttpException) throw error
       console.log({error});
       
       this.handleDBExceptions(error);
@@ -516,6 +520,14 @@ export class PersonaService {
       email: email as string,
       email_corporativo: (colaborador.email_corporativo?.trim() || null) as string,
     }
+  }
+
+  /** Empresa y sucursal del usuario logueado: sin alguna de las dos no se puede registrar a la persona */
+  private async empresaSucursalDelUsuario(id_user: number): Promise<{ id_empresa: number; id_sucursal: number }> {
+    const user = await this.userRepository.findOne({ where: { id: id_user }, select: { id: true, id_empresa: true, id_sucursal: true } })
+    if (!user?.id_empresa || !user.id_sucursal)
+      throw new BadRequestException('Ocurrió un error, vuelve a intentarlo más tarde o llama a soporte')
+    return { id_empresa: user.id_empresa, id_sucursal: user.id_sucursal }
   }
 
   private handleDBExceptions(error:any){

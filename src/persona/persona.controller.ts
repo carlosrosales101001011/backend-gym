@@ -1,4 +1,6 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseInterceptors, UploadedFile, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseInterceptors, UploadedFile, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from 'src/user/guard/jwt-auth.guard';
+import { GetUser } from 'src/user/decorator/get-user.decorator';
 import { PersonaService } from './persona.service';
 import { CreatePersonaDto } from './dto/create-persona.dto';
 import { UpdatePersonaDto } from './dto/update-persona.dto';
@@ -9,11 +11,11 @@ import { FileInterceptor } from '@nestjs/platform-express';
 export class PersonaController {
   constructor(private readonly personaService: PersonaService) {}
 
+  /** La persona nueva hereda la empresa y la sucursal del usuario logueado */
   @Post('/id_tipo/:id_tipo')
-  create(@Param('id_tipo') id_tipo: number, @Body() createPersonaDto: CreatePersonaDto) {
-    console.log({id_tipo});
-    
-    return this.personaService.create(id_tipo, createPersonaDto);
+  @UseGuards(JwtAuthGuard)
+  create(@Param('id_tipo') id_tipo: number, @Body() createPersonaDto: CreatePersonaDto, @GetUser('id') id_user: number) {
+    return this.personaService.create(id_tipo, createPersonaDto, id_user);
   }
 
   @Post('/avatar/:uid_avatar')

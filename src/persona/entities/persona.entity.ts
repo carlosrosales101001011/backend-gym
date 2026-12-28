@@ -175,7 +175,9 @@ export class Persona {
     })
     direccion?:string;
     
-    @Column('int')
+    @Column('int', {
+        
+    })
     id_empresa?:number;
 
     @Column('int')
