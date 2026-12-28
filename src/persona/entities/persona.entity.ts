@@ -175,6 +175,12 @@ export class Persona {
     })
     direccion?:string;
     
+    @Column('int')
+    id_empresa?:number;
+
+    @Column('int')
+    id_sucursal?:number;
+
     @Column('varchar', {
         length: 130
     })

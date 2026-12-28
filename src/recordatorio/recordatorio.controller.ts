@@ -15,6 +15,12 @@ export class RecordatorioController {
     return this.recordatorioService.crearMio(dto, id_user);
   }
 
+  /** Cumpleaños de clientes con membresía vigente y colaboradores activos de la sucursal del usuario (solo lectura) */
+  @Get('cumpleanos')
+  findCumpleanos(@GetUser('id') id_user: number) {
+    return this.recordatorioService.findCumpleanos(id_user);
+  }
+
   /** Recordatorios del usuario logueado (donde es destinatario) */
   @Get('mios')
   findMios(@GetUser('id') id_user: number) {

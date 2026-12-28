@@ -28,6 +28,30 @@ export type MiRecordatorio = {
   fecha_pausa: Date | null;
 };
 
+/** Alguien de la sucursal del usuario que cumple años (GET /recordatorio/cumpleanos) */
+export type CumpleanosSucursal = {
+  id_persona: number;
+  /** persona.uid: con él se abre su perfil */
+  uid: string;
+  nombre: string;
+  tipo: 'CLIENTE' | 'COLABORADOR';
+  /** yyyy-MM-dd */
+  fecha_nacimiento: string;
+  /** Es el propio usuario logueado */
+  es_usuario: boolean;
+};
+
+const ID_TIPO_COLABORADOR = 1;
+const ID_ESTADO_ACTIVO = 1;
+/** Fecha de nacimiento de relleno (se cargó cuando no se sabía la real): no es un cumpleaños */
+const FECHA_NACIMIENTO_RELLENO = '1900-01-01';
+
+/** Fecha local de hoy (yyyy-MM-dd): GETDATE() de Azure SQL va en UTC y de noche ya sería mañana */
+export const hoyLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 @Injectable()
 export class RecordatorioService {
   constructor(
@@ -50,6 +74,48 @@ export class RecordatorioService {
     const user = await this.userRepository.findOne({ where: { id: id_user }, select: { id: true, id_empresa: true } });
     if (!user?.id_empresa) throw new BadRequestException('Tu usuario no tiene una empresa asignada');
     return user.id_empresa;
+  }
+
+  /**
+   * Cumpleaños de la sucursal del usuario (solo lectura: no guarda nada; el front arma los avisos):
+   * - Colaboradores activos (persona id_tipo 1, id_estado 1) de su misma empresa y sucursal; él mismo incluido.
+   * - Clientes con membresía vigente en su sucursal: detalleventa_membresia de esa sucursal que ya empezó y no venció
+   *   (vencimiento = membresia_seguimiento.fecha_vencimiento, que suma extensiones; si no tiene, fecha_fin).
+   * Sin fecha de nacimiento, o con la de relleno (01/01/1900), no salen. Sin sucursal o sin empresa: error (el front pide reintentar o llamar a soporte).
+   */
+  async findCumpleanos(id_user: number): Promise<CumpleanosSucursal[]> {
+    const user = await this.userRepository.findOne({ where: { id: id_user }, select: { id: true, id_empresa: true, id_sucursal: true, id_empl: true } });
+    if (!user?.id_empresa || !user.id_sucursal) throw new BadRequestException('Tu usuario no tiene empresa o sucursal asignada');
+    const filas = await this.cumpleanosDeSucursal(user.id_empresa, user.id_sucursal);
+    return filas.map((f) => ({ ...f, es_usuario: f.id_persona === Number(user.id_empl) }));
+  }
+
+  /** Personas de una sucursal cuyos cumpleaños se avisan (misma regla que findCumpleanos; también la usa CumpleanosAvisoCron) */
+  async cumpleanosDeSucursal(id_empresa: number, id_sucursal: number, hoy = hoyLocal()): Promise<Omit<CumpleanosSucursal, 'es_usuario'>[]> {
+    const filas: { id_persona: number; uid: string; nombre: string; tipo: 'CLIENTE' | 'COLABORADOR'; fecha_nacimiento: string }[] = await this.dataSource.query(
+      `SELECT p.id AS id_persona, p.uid AS uid,
+              LTRIM(RTRIM(CONCAT(p.nombres, ' ', p.apellido_paterno, ' ', p.apellido_materno))) AS nombre,
+              'COLABORADOR' AS tipo,
+              CONVERT(varchar(10), p.fecha_nacimiento, 23) AS fecha_nacimiento
+         FROM persona p
+        WHERE p.flag = 1 AND p.id_tipo = @2 AND p.id_estado = @3
+          AND p.id_empresa = @0 AND p.id_sucursal = @1 AND p.fecha_nacimiento IS NOT NULL AND p.fecha_nacimiento <> @5
+       UNION
+       SELECT p.id, p.uid, LTRIM(RTRIM(CONCAT(p.nombres, ' ', p.apellido_paterno, ' ', p.apellido_materno))), 'CLIENTE',
+              CONVERT(varchar(10), p.fecha_nacimiento, 23)
+         FROM persona p
+        WHERE p.flag = 1 AND p.id_tipo <> @2 AND p.id_empresa = @0 AND p.fecha_nacimiento IS NOT NULL AND p.fecha_nacimiento <> @5
+          AND EXISTS (
+            SELECT 1
+              FROM detalleventa_membresia d
+              JOIN venta v ON v.id = d.id_venta AND v.flag = 1
+              LEFT JOIN membresia_seguimiento ms ON ms.id_venta = d.id_venta AND ms.flag = 1
+             WHERE d.flag = 1 AND COALESCE(d.id_cli, v.id_cli) = p.id AND d.id_sucursal = @1
+               AND d.fecha_inicio <= @4 AND COALESCE(ms.fecha_vencimiento, d.fecha_fin) >= @4
+          )`,
+      [id_empresa, id_sucursal, ID_TIPO_COLABORADOR, ID_ESTADO_ACTIVO, hoy, FECHA_NACIMIENTO_RELLENO],
+    );
+    return filas.map((f) => ({ ...f, id_persona: Number(f.id_persona) }));
   }
 
   /**

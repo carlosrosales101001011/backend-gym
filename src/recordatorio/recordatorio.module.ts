@@ -11,6 +11,7 @@ import { RecordatorioService } from './recordatorio.service';
 import { RecordatorioController } from './recordatorio.controller';
 import { Recordatorio } from './entities/recordatorio.entity';
 import { RecordatorioAvisoCron } from './recordatorio-aviso.cron';
+import { CumpleanosAvisoCron } from './cumpleanos-aviso.cron';
 import { Notification } from 'src/notification/entities/notification.entity';
 import { NotificationTipo } from 'src/notification/entities/notification-tipo.entity';
 import { NotificationDestinatario } from 'src/notification/entities/notification-destinatario.entity';
@@ -18,7 +19,8 @@ import { NotificationDestinatario } from 'src/notification/entities/notification
 @Module({
   controllers: [RecordatorioController],
   // RecordatorioAvisoCron: cada minuto convierte en notificación los avisos que llegaron a su fecha
-  providers: [RecordatorioService, RecordatorioAvisoCron],
+  // CumpleanosAvisoCron: desde las 08:00, una vez por día, avisa los cumpleaños de mañana y de hoy de cada sucursal
+  providers: [RecordatorioService, RecordatorioAvisoCron, CumpleanosAvisoCron],
   imports: [
     UserModule,
     // NotificationEnvioCron: entregar en el acto las notificaciones de los avisos

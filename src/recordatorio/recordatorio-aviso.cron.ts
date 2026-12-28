@@ -10,6 +10,7 @@ import { RecordatorioProgramacion, type RecurrenciaRecordatorio } from 'src/reco
 import { RecordatorioHistorial } from 'src/recordatorio_historial/entities/recordatorio_historial.entity';
 import { Recordatorio } from './entities/recordatorio.entity';
 import { NotificationEnvioCron } from 'src/notification/notification-envio.cron';
+import { Terminologia } from 'src/terminologia/entities/terminologia.entity';
 
 /** Código del tipo de notificación con el que avisan los recordatorios (notification_tipo.codigo) */
 export const CODIGO_TIPO_NOTIFICACION_RECORDATORIO = 'RECORDATORIO';
@@ -17,6 +18,47 @@ export const CODIGO_TIPO_NOTIFICACION_RECORDATORIO = 'RECORDATORIO';
 const REFERENCIA_RECORDATORIO = 'recordatorio';
 /** Avisos que se procesan por vuelta (el resto queda para el minuto siguiente) */
 const LOTE = 200;
+
+/** Un aviso que llegó: el recordatorio, su fecha y a quiénes avisar */
+type AvisoListo = { recordatorio: Recordatorio; fecha: Date; idsUser: number[] };
+/** Los avisos que van en una misma notificación y sus destinatarios */
+export type GrupoAvisos = { avisos: AvisoListo[]; idsUser: number[] };
+
+/**
+ * Junta en un grupo los avisos del mismo tipo y la misma fecha y hora de cada usuario (misma empresa):
+ * cada usuario recibe una sola notificación con todos. Los usuarios con exactamente los mismos avisos
+ * comparten la notificación; así nadie ve recordatorios de otro
+ */
+export const agruparAvisos = (avisos: AvisoListo[]): GrupoAvisos[] => {
+  // usuario + empresa + tipo + fecha → sus avisos
+  const porUsuario = new Map<string, { id_user: number; avisos: AvisoListo[] }>();
+  for (const aviso of avisos) {
+    for (const id_user of aviso.idsUser) {
+      const clave = `${id_user}|${aviso.recordatorio.id_empresa}|${aviso.recordatorio.id_tipo}|${aviso.fecha.getTime()}`;
+      const grupo = porUsuario.get(clave) ?? { id_user, avisos: [] };
+      grupo.avisos.push(aviso);
+      porUsuario.set(clave, grupo);
+    }
+  }
+  // Mismo conjunto de avisos → una notificación para todos esos usuarios
+  const porAvisos = new Map<string, GrupoAvisos>();
+  for (const { id_user, avisos: suyos } of porUsuario.values()) {
+    const ordenados = [...suyos].sort((a, b) => a.recordatorio.id! - b.recordatorio.id!);
+    const clave = ordenados.map((a) => a.recordatorio.id).join(',');
+    const grupo = porAvisos.get(clave) ?? { avisos: ordenados, idsUser: [] };
+    grupo.idsUser.push(id_user);
+    porAvisos.set(clave, grupo);
+  }
+  return [...porAvisos.values()];
+};
+
+/** Título y mensaje: uno solo es el recordatorio tal cual; varios, "N recordatorios de <tipo>" y "título (descripción), ..." */
+export const textoGrupo = ({ avisos }: GrupoAvisos, labelTipo: string) => {
+  if (avisos.length === 1) return { titulo: avisos[0].recordatorio.titulo!, mensaje: avisos[0].recordatorio.descripcion ?? null };
+  const titulo = `${avisos.length} recordatorios de ${labelTipo || 'un mismo tipo'}`;
+  const lista = avisos.map(({ recordatorio: { titulo: t, descripcion } }) => descripcion ? `${t} (${descripcion})` : t).join(', ');
+  return { titulo, mensaje: lista };
+};
 
 /** Fecha del aviso siguiente según la recurrencia (null si no se repite) */
 export const siguienteFecha = (fecha: Date, recurrencia: RecurrenciaRecordatorio): Date | null => {
@@ -32,9 +74,10 @@ export const siguienteFecha = (fecha: Date, recurrencia: RecurrenciaRecordatorio
 /**
  * Cada minuto busca los avisos de recordatorio_programacion PENDIENTES cuya fecha_programada ya llegó
  * (la del minuto actual o una que se pasó porque el back estuvo apagado) y, por cada uno, en una transacción:
- * - Recordatorio ACTIVO: crea la notificación (tipo RECORDATORIO) con sus notification_destinatario
- *   (los recordatorio_destinatario PENDIENTES); NotificationEnvioCron la entrega luego a la campanita.
- *   Anota AVISADO en el historial.
+ * - Recordatorio ACTIVO: queda listo para avisar a sus recordatorio_destinatario PENDIENTES.
+ *   Al final, los avisos del mismo tipo y la misma fecha y hora de cada usuario van en UNA notificación
+ *   (tipo RECORDATORIO; ver agruparAvisos), con sus notification_destinatario; NotificationEnvioCron la entrega
+ *   luego a la campanita. Cada recordatorio anota AVISADO en el historial.
  * - Recordatorio PAUSADO: no avisa (el aviso queda CANCELADO), pero si se repite se programa el siguiente.
  * - FINALIZADO o CANCELADO: el aviso queda CANCELADO.
  * Si se repite, programa el siguiente aviso (siempre en el futuro); si es de una vez, el recordatorio queda FINALIZADO.
@@ -51,6 +94,8 @@ export class RecordatorioAvisoCron {
     private readonly programacionRepository: Repository<RecordatorioProgramacion>,
     @InjectRepository(NotificationTipo)
     private readonly notificationTipoRepository: Repository<NotificationTipo>,
+    @InjectRepository(Terminologia)
+    private readonly terminologiaRepository: Repository<Terminologia>,
     private readonly dataSource: DataSource,
     private readonly notificationEnvioCron: NotificationEnvioCron,
   ) {}
@@ -75,12 +120,23 @@ export class RecordatorioAvisoCron {
         return;
       }
 
-      let avisados = 0;
+      const listos: AvisoListo[] = [];
       for (const programacion of vencidos) {
         try {
-          if (await this.procesar(programacion, tipo.id, ahora)) avisados++;
+          const aviso = await this.procesar(programacion, ahora);
+          if (aviso) listos.push(aviso);
         } catch (error) {
           this.logger.error(`No se pudo procesar el aviso ${programacion.id} del recordatorio ${programacion.id_recordatorio}`, (error as Error)?.stack);
+        }
+      }
+
+      let avisados = 0;
+      for (const grupo of agruparAvisos(listos)) {
+        try {
+          await this.notificar(grupo, tipo.id);
+          avisados++;
+        } catch (error) {
+          this.logger.error(`No se pudo notificar a los usuarios ${grupo.idsUser.join(', ')} (recordatorios ${grupo.avisos.map((a) => a.recordatorio.id).join(', ')})`, (error as Error)?.stack);
         }
       }
       this.logger.log(`${vencidos.length} avisos de recordatorios procesados: ${avisados} notificaciones creadas`);
@@ -92,19 +148,23 @@ export class RecordatorioAvisoCron {
     }
   }
 
-  /** Procesa un aviso; devuelve si creó una notificación */
-  private procesar(programacion: RecordatorioProgramacion, id_tipo_notification: number, ahora: Date) {
-    return this.dataSource.transaction(async (manager) => {
+  /** Procesa un aviso; si hay que avisar, devuelve el recordatorio, la fecha y sus destinatarios pendientes */
+  private procesar(programacion: RecordatorioProgramacion, ahora: Date) {
+    return this.dataSource.transaction(async (manager): Promise<AvisoListo | null> => {
       // Lo toma solo si sigue PENDIENTE (si otra instancia del back ya lo tomó, no hace nada)
       const tomado = await manager.update(RecordatorioProgramacion, { id: programacion.id, estado: 'PENDIENTE' }, { estado: 'EJECUTADO', fecha_ejecucion: ahora });
-      if (!tomado.affected) return false;
+      if (!tomado.affected) return null;
 
       const recordatorio = await manager.findOneBy(Recordatorio, { id: programacion.id_recordatorio });
       const activo = recordatorio?.estado === 'ACTIVO';
       if (!activo) await manager.update(RecordatorioProgramacion, { id: programacion.id }, { estado: 'CANCELADO', fecha_ejecucion: null });
 
-      let creada = false;
-      if (recordatorio && activo) creada = await this.notificar(manager, recordatorio, programacion, id_tipo_notification);
+      let aviso: AvisoListo | null = null;
+      if (recordatorio && activo) {
+        const destinatarios = await manager.find(RecordatorioDestinatario, { where: { id_recordatorio: recordatorio.id, estado: 'PENDIENTE' }, select: { id_user: true } });
+        const idsUser = [...new Set(destinatarios.map((d) => d.id_user!))];
+        if (idsUser.length) aviso = { recordatorio, fecha: programacion.fecha_programada!, idsUser };
+      }
 
       // Siguiente aviso (si se repite y el recordatorio no terminó)
       const recurrencia = programacion.recurrencia ?? 'UNA_VEZ';
@@ -122,34 +182,39 @@ export class RecordatorioAvisoCron {
           await manager.update(Recordatorio, { id: recordatorio.id }, { estado: 'FINALIZADO' });
         }
       }
-      return creada;
+      return aviso;
     });
   }
 
-  /** Crea la notificación del aviso para los destinatarios pendientes del recordatorio y anota AVISADO */
-  private async notificar(manager: EntityManager, recordatorio: Recordatorio, programacion: RecordatorioProgramacion, id_tipo_notification: number) {
-    const destinatarios = await manager.find(RecordatorioDestinatario, { where: { id_recordatorio: recordatorio.id, estado: 'PENDIENTE' }, select: { id_user: true } });
-    const idsUser = [...new Set(destinatarios.map((d) => d.id_user!))];
-    if (!idsUser.length) return false;
-
-    const notificacion = await manager.save(Notification, manager.create(Notification, {
-      id_empresa: recordatorio.id_empresa,
-      id_tipo_notification,
-      id_regla: null,
-      titulo: recordatorio.titulo,
-      mensaje: recordatorio.descripcion ?? null,
-      prioridad: recordatorio.prioridad ?? null,
-      referencia_tipo: REFERENCIA_RECORDATORIO,
-      id_referencia: recordatorio.id,
-      fecha_programada: programacion.fecha_programada,
-    }));
-    await manager.save(NotificationDestinatario, idsUser.map((id_user) => manager.create(NotificationDestinatario, { id_notification: notificacion.id, id_user })));
-    await manager.save(RecordatorioHistorial, manager.create(RecordatorioHistorial, {
-      id_recordatorio: recordatorio.id,
-      id_user: null,
-      accion: 'AVISADO',
-      detalle: `Notificación ${notificacion.id} para ${idsUser.length} destinatario(s)`,
-    }));
-    return true;
+  /**
+   * Crea la notificación de un grupo (uno o varios avisos del mismo tipo y fecha) para sus usuarios y anota AVISADO
+   * en cada recordatorio. Con un solo aviso, id_referencia es ese recordatorio; con varios, null
+   */
+  private async notificar(grupo: GrupoAvisos, id_tipo_notification: number) {
+    const [{ recordatorio: primero, fecha }] = grupo.avisos;
+    const labelTipo = grupo.avisos.length > 1
+      ? (await this.terminologiaRepository.findOne({ where: { id: primero.id_tipo }, select: { id: true, valor: true } }))?.valor ?? ''
+      : '';
+    const { titulo, mensaje } = textoGrupo(grupo, labelTipo);
+    await this.dataSource.transaction(async (manager: EntityManager) => {
+      const notificacion = await manager.save(Notification, manager.create(Notification, {
+        id_empresa: primero.id_empresa,
+        id_tipo_notification,
+        id_regla: null,
+        titulo,
+        mensaje,
+        prioridad: primero.prioridad ?? null,
+        referencia_tipo: REFERENCIA_RECORDATORIO,
+        id_referencia: grupo.avisos.length === 1 ? primero.id : null,
+        fecha_programada: fecha,
+      }));
+      await manager.save(NotificationDestinatario, grupo.idsUser.map((id_user) => manager.create(NotificationDestinatario, { id_notification: notificacion.id, id_user })));
+      await manager.save(RecordatorioHistorial, grupo.avisos.map(({ recordatorio }) => manager.create(RecordatorioHistorial, {
+        id_recordatorio: recordatorio.id,
+        id_user: null,
+        accion: 'AVISADO',
+        detalle: `Notificación ${notificacion.id} para ${grupo.idsUser.length} destinatario(s)${grupo.avisos.length > 1 ? `, junto con ${grupo.avisos.length - 1} recordatorio(s) del mismo tipo y hora` : ''}`,
+      })));
+    });
   }
 }
