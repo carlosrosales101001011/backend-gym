@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsOptional, IsString, Matches, Min } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Min } from "class-validator";
 
 /** Datos de sistema del usuario (PATCH /user/id/:id/sistema); los que no vienen no se tocan */
 export class ActualizarSistemaDto {
@@ -18,6 +18,11 @@ export class ActualizarSistemaDto {
     @IsInt()
     @Min(0)
     id_empl?: number;
+
+    /** Estado del usuario: 1 activo, 0 inactivo (no se cambia el propio) */
+    @IsOptional()
+    @IsIn([0, 1])
+    id_estado?: number;
 
     /** Sucursal del usuario (EMPRESA_SUCURSAL.ENTITY=>[id]); null = quitarle la sucursal */
     @IsOptional()

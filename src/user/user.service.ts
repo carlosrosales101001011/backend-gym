@@ -22,6 +22,7 @@ import { FullTextSearchService } from 'src/common/FullTextSearchService.service'
 import { v4 as uid } from 'uuid';
 import { Persona } from 'src/persona/entities/persona.entity';
 import { avataresPorPersona } from 'src/persona/avatar-persona';
+import { ID_ESTADO_USUARIO_ACTIVO, MENSAJE_USUARIO_INACTIVO } from './estado-usuario';
 @Injectable()
 export class UserService {
   private readonly logger = new Logger('UserService')
@@ -128,12 +129,14 @@ export class UserService {
     // Con @ se busca por email; si no, por nombre de usuario
     const identificador = email.trim();
     const donde = identificador.includes('@') ? { email: identificador } : { usuario: identificador };
-    const user = await this.userRepository.findOne({where: { ...donde, flag: true }, select: {id: true, email: true, password: true, uuid: true}})
+    const user = await this.userRepository.findOne({where: { ...donde, flag: true }, select: {id: true, email: true, password: true, uuid: true, id_estado: true}})
     // Mismo mensaje si no existe el email o si la contraseña no coincide (no se revela cuál falló)
     const credencialesInvalidas = new UnauthorizedException('Credenciales no válidas')
     if (!user) throw credencialesInvalidas
 
     if (!await this.passwordCoincide(password, user.password)) throw credencialesInvalidas
+    // Solo después de validar la contraseña: así no se revela el estado de una cuenta ajena
+    if (user.id_estado !== ID_ESTADO_USUARIO_ACTIVO) throw new UnauthorizedException(MENSAJE_USUARIO_INACTIVO)
     // Usuario antiguo con la contraseña sin cifrar: ya que coincide, se guarda cifrada
     if (!this.hashService.esHash(user.password)) {
       await this.userRepository.update(user.id, { password: await this.hashService.hash(password) })
@@ -331,6 +334,7 @@ export class UserService {
     if (dto.is_super_user !== undefined && !puedeMarcarSuper) {
       throw new ForbiddenException('Solo un super usuario puede cambiar si otro usuario es super usuario');
     }
+    if (dto.id_estado !== undefined && idUsuario === idAdmin) throw new ForbiddenException('No puedes cambiar tu propio estado');
     // Con colaborador vinculado, sus nombres, apellidos y correos reemplazan a los del usuario
     const datosColaborador = dto.id_empl ? await this.datosDelColaborador(dto.id_empl, idUsuario) : {};
     if (dto.usuario !== undefined) {

@@ -6,6 +6,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { ConfigService } from "@nestjs/config";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { ID_ESTADO_USUARIO_ACTIVO, MENSAJE_USUARIO_INACTIVO } from "../estado-usuario";
 @Injectable()
 export class JwtStrategy extends PassportStrategy( Strategy, 'jwt' ){
     constructor(
@@ -40,8 +41,9 @@ export class JwtStrategy extends PassportStrategy( Strategy, 'jwt' ){
         if(!user || !user.flag){
             throw new UnauthorizedException('Token invalidado')
         }
-        // if(user.id_estado !== 1)
-        //     throw new UnauthorizedException('Usuario esta inactivo')
+        // Un usuario inactivo pierde la sesión que tenía abierta
+        if (user.id_estado !== ID_ESTADO_USUARIO_ACTIVO)
+            throw new UnauthorizedException(MENSAJE_USUARIO_INACTIVO)
         return user;
     }
 }
